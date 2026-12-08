@@ -34,3 +34,27 @@ Start the mobile app from `mobile/`:
 ```powershell
 flutter run
 ```
+
+## Deploy (free tiers, demo only)
+
+The API runs on Render, the database on Neon, and the web app on Vercel. This setup is
+for a demo with test data only: sign-in codes appear in Render's logs, and uploaded
+files are lost when the free server restarts.
+
+1. **Database (Neon):** create a free project and copy its connection string.
+   Load the catalogue and staff accounts from your machine:
+   ```powershell
+   cd backend
+   $env:DATABASE_URL = "<neon connection string>"
+   npm run db:seed
+   ```
+2. **API (Render):** New → Blueprint → choose this repo (it reads `render.yaml`).
+   Paste the same `DATABASE_URL` when asked. When it's live, check
+   `https://<your-service>.onrender.com/health`.
+3. **Web app (Vercel):** Add New → Project → import this repo. Set **Root Directory**
+   to `frontend` and add the environment variable `API_URL` = your Render URL.
+   Open the API's `/health` first: the build reads the catalogue, and a sleeping
+   free API takes about a minute to wake.
+
+Before real patients use it: connect an SMS/email provider and remove `OTP_DELIVERY=log`,
+move uploads to S3-compatible storage, and move off free plans.
