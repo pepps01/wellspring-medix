@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+/*
+ * Wellspring-Medix — "Gentle Bloom" design tokens.
+ * Colours are extracted from the logo; text-bearing shades are the darker
+ * variants (berry, blue, ink) so they pass WCAG AA on the blush ground.
+ */
+@theme {
+  --font-sans: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
+
+  /* Brand */
+  --color-ink: #142a4c; /* navy wordmark, headings, dark surfaces */
+  --color-ink-soft: #c5d0e2; /* secondary text on ink */
+  --color-cyan: #12c2ec;
+  --color-blue: #0b6fae;
+  --color-sky: #e3f7fd;
+  --color-magenta: #ec2d84;
+  --color-berry: #c81d6b; /* primary action */
+  --color-berry-dark: #a3175a; /* magenta text on light */
+  --color-plum: #8e2a6b;
+
+  /* Gentle Bloom neutrals */
+  --color-text: #2a1b33;
+  --color-muted: #5b4a63;
+  --color-subtle: #6b5a73;
+  --color-blush: #fff6fa; /* page ground */
+  --color-petal: #fde4ef; /* tinted chips, selected states */
+  --color-rose: #fbd9e8; /* illustration fills */
+  --color-lilac: #efe3f4;
+  --color-mist: #f4f0f5;
+  --color-line: #f1cfe0;
+
+  --radius-card: 1.5rem;
+  --radius-panel: 2.25rem;
+
+  --shadow-soft: 0 6px 24px rgb(200 29 107 / 0.08);
+  --shadow-float: 0 16px 40px rgb(42 27 51 / 0.14);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-blush);
+  color: var(--color-text);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-blue);
+  outline-offset: 3px;
+}

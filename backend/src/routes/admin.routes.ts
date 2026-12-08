@@ -1,0 +1,26 @@
+import type { FastifyPluginAsync } from "fastify";
+import { createCatalogController } from "../controller/catalog.controller.js";
+import { createConsultController } from "../controller/consult.controller.js";
+import { createPrescriptionController } from "../controller/prescription.controller.js";
+import { createUserController } from "../controller/user.controller.js";
+import type { AppContext } from "../interfaces/app-context.interface.js";
+
+/** Mounted at /admin — operations console. Each handler enforces its own role check. */
+export const adminRoutes =
+  (ctx: AppContext): FastifyPluginAsync =>
+  async (app) => {
+    const prescriptions = createPrescriptionController(ctx);
+    app.get("/prescriptions", prescriptions.queue);
+    app.post("/prescriptions/:id/review", prescriptions.review);
+    app.post("/prescriptions/:id/status", prescriptions.setStatus);
+
+    const catalog = createCatalogController(ctx);
+    app.post("/products", catalog.createProduct);
+    app.patch("/products/:sku", catalog.updateProduct);
+
+    const consults = createConsultController(ctx);
+    app.post("/consult-slots", consults.createSlot);
+
+    const users = createUserController(ctx);
+    app.patch("/users/:id/role", users.setRole);
+  };
