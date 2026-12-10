@@ -5,6 +5,8 @@ services:
     name: wellspring-api
     runtime: node
     plan: free
+    # Same region as the Neon database (aws-eu-central-1) to keep queries fast.
+    region: frankfurt
     rootDir: backend
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
