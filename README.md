@@ -56,5 +56,14 @@ files are lost when the free server restarts.
    Open the API's `/health` first: the build reads the catalogue, and a sleeping
    free API takes about a minute to wake.
 
+   The web app retries reads for about 40 seconds while the API wakes, so builds and
+   first visits survive a cold start.
+4. **Keep the API awake (optional):** in GitHub → Settings → Secrets and variables →
+   Actions → Variables, add `API_URL` = your Render URL. The `Keep API awake` workflow
+   then pings `/health` every 10 minutes.
+
+If your free database is on Supabase, use its **pooler** connection string (Session
+mode): the direct one is IPv6-only and Render can't reach it.
+
 Before real patients use it: connect an SMS/email provider and remove `OTP_DELIVERY=log`,
 move uploads to S3-compatible storage, and move off free plans.

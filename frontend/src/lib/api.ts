@@ -17,7 +17,11 @@ export class ApiError extends Error {
   }
 }
 
-type ErrorBody = { error?: { code?: string; message?: string; details?: { message?: string }[] } };
+/** Gateway statuses a host returns while the API is starting up. */
+const WAKING_STATUSES = new Set([502, 503, 504]);
+const RETRY_DELAYS_MS = [2_000, 5_000, 10_000, 20_000];
+
+type ErrorBody ={ error?: { code?: string; message?: string; details?: { message?: string }[] } };
 
 type Options = {
   method?: "GET" | "POST" | "PATCH" | "DELETE";
@@ -38,11 +42,21 @@ export async function api<T>(path: string, { method, token, json, form }: Option
     body = form; // fetch sets the multipart boundary itself
   }
 
+  const verb = method ?? (body ? "POST" : "GET");
   let res: Response;
-  try {
-    res = await fetch(`${API_URL}${path}`, { method: method ?? (body ? "POST" : "GET"), headers, body });
-  } catch {
-    throw new ApiError(503, "unavailable", "We can't reach the pharmacy right now. Please try again in a moment.");
+  // A free Render API sleeps when idle and takes up to about a minute to wake. Reads are
+  // safe to repeat, so GETs retry through that window; writes are never retried.
+  const delays = verb === "GET" ? RETRY_DELAYS_MS : [];
+  for (let attempt = 0; ; attempt++) {
+    try {
+      res = await fetch(`${API_URL}${path}`, { method: verb, headers, body });
+      if (!WAKING_STATUSES.has(res.status) || attempt >= delays.length) break;
+    } catch {
+      if (attempt >= delays.length) {
+        throw new ApiError(503, "unavailable", "We can't reach the pharmacy right now. Please try again in a moment.");
+      }
+    }
+    await new Promise((r) => setTimeout(r, delays[attempt]));
   }
 
   const data = (await res.json().catch(() => null)) as (T & ErrorBody) | null;

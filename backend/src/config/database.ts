@@ -35,7 +35,18 @@ const migrationsFolder = path.resolve(path.dirname(fileURLToPath(import.meta.url
  */
 export async function openDatabase(opts: { databaseUrl?: string; pgliteDir: string }): Promise<Database> {
   if (opts.databaseUrl) {
-    const pool = new pg.Pool({ connectionString: opts.databaseUrl });
+    // Sized for free hosted Postgres (Neon, Supabase): few connections, closed when idle,
+    // and a short connect timeout so a sleeping database fails fast instead of hanging.
+    const pool = new pg.Pool({
+      connectionString: opts.databaseUrl,
+      max: 5,
+      idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: 15_000,
+      keepAlive: true,
+    });
+    // Hosted Postgres drops idle connections (e.g. when Neon suspends). Without this
+    // listener the pool's 'error' event is unhandled and crashes the process.
+    pool.on("error", (err) => console.error("postgres pool: idle client error:", err.message));
     const db = drizzlePg(pool, { schema });
     return {
       db: db as unknown as DB,
