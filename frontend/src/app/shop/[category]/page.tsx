@@ -3,9 +3,18 @@ import { notFound } from "next/navigation";
 import { Catalog } from "@/components/shop/Catalog";
 import { getCategories } from "@/lib/catalog";
 
+// The seeded category slugs, used when the API can't be reached during a build (for
+// example a sleeping free Render service). Other categories still render on request.
+const FALLBACK_CATEGORY_SLUGS = ["pain-fever", "mother-baby", "chronic-care", "vitamins", "skin-beauty", "devices"];
+
 export async function generateStaticParams() {
-  const categories = await getCategories();
-  return categories.map((c) => ({ category: c.slug }));
+  try {
+    const categories = await getCategories();
+    if (categories.length > 0) return categories.map((c) => ({ category: c.slug }));
+  } catch {
+    // fall through: don't fail the whole build because the API is asleep
+  }
+  return FALLBACK_CATEGORY_SLUGS.map((category) => ({ category }));
 }
 
 export async function generateMetadata({ params }: PageProps<"/shop/[category]">): Promise<Metadata> {
