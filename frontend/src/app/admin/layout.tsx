@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import type { ReactNode } from "react";
+import { Suspense } from "react";
+import { AdminLoading } from "@/components/admin/AdminLoading";
 import { buttonClass } from "@/components/ui/button";
 import { requireStaff } from "@/lib/staff";
 
@@ -15,7 +18,15 @@ const links = [
   { href: "/admin/consults", label: "Consults" },
 ];
 
-export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
+export default function AdminLayout({ children }: LayoutProps<"/admin">) {
+  return (
+    <Suspense fallback={<AdminLoading />}>
+      <AdminFrame>{children}</AdminFrame>
+    </Suspense>
+  );
+}
+
+async function AdminFrame({ children }: { children: ReactNode }) {
   const { user } = await requireStaff("/admin");
   return (
     <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-6 pt-10 pb-16">

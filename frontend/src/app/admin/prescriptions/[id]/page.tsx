@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
+import { AdminLoading } from "@/components/admin/AdminLoading";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { cardClass, inputClass, labelClass } from "@/components/admin/classes";
@@ -11,6 +13,9 @@ import { requireStaff } from "@/lib/staff";
 import type { Prescription, PrescriptionStatus } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Prescription", robots: { index: false } };
+
+/** Every prescription is private and rendered per request, so this route is not prerendered. */
+export const instant = false;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -28,7 +33,15 @@ const NEXT: Partial<Record<PrescriptionStatus, { status: PrescriptionStatus; lab
   dispensed: [{ status: "delivered", label: "Mark delivered" }],
 };
 
-export default async function PrescriptionDetail(props: PageProps<"/admin/prescriptions/[id]">) {
+export default function PrescriptionDetail(props: PageProps<"/admin/prescriptions/[id]">) {
+  return (
+    <Suspense fallback={<AdminLoading />}>
+      <DetailContent {...props} />
+    </Suspense>
+  );
+}
+
+async function DetailContent(props: PageProps<"/admin/prescriptions/[id]">) {
   const { id } = await props.params;
   if (!UUID.test(id)) notFound();
   const { token } = await requireStaff(`/admin/prescriptions/${id}`);

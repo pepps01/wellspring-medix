@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { saveProduct } from "@/actions/admin";
+import { AdminLoading } from "@/components/admin/AdminLoading";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { cardClass, inputClass, labelClass } from "@/components/admin/classes";
 import { api } from "@/lib/api";
@@ -11,7 +13,15 @@ export const metadata: Metadata = { title: "Catalogue", robots: { index: false }
 
 type AdminProduct = Product & { stock: number; active: boolean };
 
-export default async function CataloguePage() {
+export default function CataloguePage() {
+  return (
+    <Suspense fallback={<AdminLoading />}>
+      <CatalogueContent />
+    </Suspense>
+  );
+}
+
+async function CatalogueContent() {
   const { token } = await requireStaff("/admin/catalogue");
   const [{ products }, { categories }] = await Promise.all([
     api<{ products: AdminProduct[] }>("/admin/products", { token }),

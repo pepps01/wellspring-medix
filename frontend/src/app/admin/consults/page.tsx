@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { createSlot } from "@/actions/admin";
+import { AdminLoading } from "@/components/admin/AdminLoading";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { cardClass, inputClass, labelClass } from "@/components/admin/classes";
 import { api } from "@/lib/api";
@@ -10,7 +12,15 @@ import type { ConsultSlot } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Consults", robots: { index: false } };
 
-export default async function ConsultsPage() {
+export default function ConsultsPage() {
+  return (
+    <Suspense fallback={<AdminLoading />}>
+      <ConsultsContent />
+    </Suspense>
+  );
+}
+
+async function ConsultsContent() {
   const { token } = await requireStaff("/admin/consults");
   const [{ providers }, { slots }] = await Promise.all([
     api<{ providers: { id: string; name: string; role: string }[] }>("/admin/providers", { token }),

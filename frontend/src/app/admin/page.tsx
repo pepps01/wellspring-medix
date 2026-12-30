@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
+import { AdminLoading } from "@/components/admin/AdminLoading";
 import { api } from "@/lib/api";
 import { requireStaff } from "@/lib/staff";
 import type { Prescription, Product } from "@/lib/types";
@@ -7,7 +9,15 @@ import { cardClass } from "@/components/admin/classes";
 
 export const metadata: Metadata = { title: "Overview", robots: { index: false } };
 
-export default async function AdminOverview() {
+export default function AdminOverview() {
+  return (
+    <Suspense fallback={<AdminLoading />}>
+      <OverviewContent />
+    </Suspense>
+  );
+}
+
+async function OverviewContent() {
   const { token } = await requireStaff("/admin");
   const [queue, catalogue] = await Promise.all([
     api<{ prescriptions: Prescription[] }>("/admin/prescriptions", { token }),

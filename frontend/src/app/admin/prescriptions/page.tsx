@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
+import { AdminLoading } from "@/components/admin/AdminLoading";
 import { buttonClass } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { prescriptionLabel } from "@/lib/content";
@@ -20,7 +22,15 @@ const FILTERS: { value: string; label: string }[] = [
   { value: "cancelled", label: "Cancelled" },
 ];
 
-export default async function PrescriptionQueue(props: PageProps<"/admin/prescriptions">) {
+export default function PrescriptionQueue(props: PageProps<"/admin/prescriptions">) {
+  return (
+    <Suspense fallback={<AdminLoading />}>
+      <QueueContent {...props} />
+    </Suspense>
+  );
+}
+
+async function QueueContent(props: PageProps<"/admin/prescriptions">) {
   const { status } = await props.searchParams;
   const filter = FILTERS.some((f) => f.value === status) ? (status as string) : "";
   const { token } = await requireStaff("/admin/prescriptions");
