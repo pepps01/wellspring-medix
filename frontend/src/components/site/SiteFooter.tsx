@@ -31,9 +31,8 @@ export function SiteFooter() {
           <p className="text-[15px] leading-relaxed text-muted">
             High-quality medicines, everyday wellness and honest advice for our community.
           </p>
-          {/* TODO(content): replace the store address with the real one (Settings, A5). */}
           <p className="text-[15px] text-muted">
-            [Store address] · Open 8am – 9pm · <a href="tel:+2348129265836" className="hover:text-ink">+234 812 926 5836</a>
+            11b Brown Rd, Aguda, Surulere, Lagos 101241, Nigeria · Open 8am – 9pm · <a href="tel:+2348129265836" className="hover:text-ink">+234 812 926 5836</a>
           </p>
         </div>
         <div className="flex flex-wrap gap-16">

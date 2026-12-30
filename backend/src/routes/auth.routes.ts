@@ -9,5 +9,6 @@ export const authRoutes =
     const c = createAuthController(ctx);
     app.post("/otp/request", c.requestOtp);
     app.post("/otp/verify", c.verifyOtp);
+    app.post("/password/login", c.passwordLogin);
     app.delete("/session", c.signOut);
   };

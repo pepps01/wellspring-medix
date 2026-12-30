@@ -2,17 +2,29 @@ import { and, count, desc, eq, gt, isNull } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../interfaces/app-context.interface.js";
-import { requireUser } from "../middleware/auth.middleware.js";
+import { requireUser, STAFF_ROLES } from "../middleware/auth.middleware.js";
 import { audit } from "../models/audit.model.js";
 import { awardPoints, POINTS } from "../models/reward.model.js";
 import { createUser, findUserByContact, otpCodes, sessions, toPublicUser, users, type User } from "../models/user.model.js";
-import { otpCode, randomToken, safeEqualHex, sha256 } from "../utils/crypto.js";
-import { badRequest, tooMany } from "../utils/errors.js";
+import { hashPassword, otpCode, randomToken, safeEqualHex, sha256, verifyPassword } from "../utils/crypto.js";
+import { badRequest, tooMany, unauthorized } from "../utils/errors.js";
 import { parseContact } from "../utils/identity.js";
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const OTP_MAX_PER_HOUR = 5;
 const OTP_MAX_ATTEMPTS = 5;
+
+const PASSWORD_MAX_FAILURES = 5;
+const PASSWORD_WINDOW_MS = 15 * 60 * 1000;
+/** Failed password tries per email. In memory, so it resets when the server restarts. */
+const passwordFailures = new Map<string, { count: number; windowStart: number }>();
+/** Checked when no account matches, so a missing email takes as long to reject as a wrong password. */
+const DUMMY_HASH = hashPassword(randomToken());
+
+const passwordSchema = z.object({
+  email: z.string().trim().toLowerCase().email("Enter your email address").max(200),
+  password: z.string().min(1, "Enter your password").max(200),
+});
 
 const verifySchema = z.object({
   code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code"),
@@ -122,6 +134,34 @@ export function createAuthController(ctx: AppContext) {
       });
 
       return { token, expiresAt: expiresAt.toISOString(), isNewUser: result.isNew, user: toPublicUser(result.user) };
+    },
+
+    /** POST /auth/password/login — staff sign-in with email and password. */
+    async passwordLogin(req: FastifyRequest) {
+      const { email, password } = passwordSchema.parse(req.body);
+      const now = Date.now();
+      const failed = passwordFailures.get(email);
+      if (failed && now - failed.windowStart < PASSWORD_WINDOW_MS && failed.count >= PASSWORD_MAX_FAILURES) {
+        throw tooMany("Too many failed attempts. Wait 15 minutes and try again.");
+      }
+
+      const [user] = await ctx.db.select().from(users).where(eq(users.email, email)).limit(1);
+      const isStaff = Boolean(user && STAFF_ROLES.includes(user.role) && user.passwordHash);
+      const ok = isStaff
+        ? verifyPassword(password, user!.passwordHash!)
+        : (verifyPassword(password, DUMMY_HASH), false);
+      if (!user || !ok) {
+        const window = failed && now - failed.windowStart < PASSWORD_WINDOW_MS ? failed : { count: 0, windowStart: now };
+        passwordFailures.set(email, { count: window.count + 1, windowStart: window.windowStart });
+        throw unauthorized("That email and password don't match.");
+      }
+      passwordFailures.delete(email);
+
+      const token = randomToken();
+      const expiresAt = new Date(now + ctx.config.sessionTtlDays * 24 * 60 * 60 * 1000);
+      const [session] = await ctx.db.insert(sessions).values({ userId: user.id, tokenHash: sha256(token), expiresAt }).returning({ id: sessions.id });
+      await audit(ctx.db, { actorId: user.id, action: "auth.signed_in", entityType: "session", entityId: session.id, metadata: { ip: req.ip, method: "password" } });
+      return { token, expiresAt: expiresAt.toISOString(), user: toPublicUser(user) };
     },
 
     /** DELETE /auth/session — sign out by revoking the current session. */

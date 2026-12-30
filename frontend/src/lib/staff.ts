@@ -15,7 +15,7 @@ export const isStaff = (user: Pick<User, "role">) => STAFF_ROLES.includes(user.r
 export async function requireStaff(returnTo: string) {
   const user = await getCurrentUser();
   const token = await getToken();
-  if (!user || !token) redirect(`/signin?next=${encodeURIComponent(returnTo)}`);
+  if (!user || !token) redirect(`/staff/signin?next=${encodeURIComponent(returnTo)}`);
   if (!isStaff(user)) notFound();
   return { user, token };
 }

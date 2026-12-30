@@ -16,6 +16,8 @@ export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   phone: text("phone").unique(),
   email: text("email").unique(),
+  /** scrypt hash for staff password sign-in. Null for patients, who sign in with codes. */
+  passwordHash: text("password_hash"),
   firstName: text("first_name"),
   lastName: text("last_name"),
   role: roleEnum("role").notNull().default("patient"),
