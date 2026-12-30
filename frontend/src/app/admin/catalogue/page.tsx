@@ -1,0 +1,128 @@
+import type { Metadata } from "next";
+import { saveProduct } from "@/actions/admin";
+import { ActionForm } from "@/components/admin/ActionForm";
+import { cardClass, inputClass, labelClass } from "@/components/admin/classes";
+import { api } from "@/lib/api";
+import { formatNaira } from "@/lib/format";
+import { requireStaff } from "@/lib/staff";
+import type { Category, Product } from "@/lib/types";
+
+export const metadata: Metadata = { title: "Catalogue", robots: { index: false } };
+
+type AdminProduct = Product & { stock: number; active: boolean };
+
+export default async function CataloguePage() {
+  const { token } = await requireStaff("/admin/catalogue");
+  const [{ products }, { categories }] = await Promise.all([
+    api<{ products: AdminProduct[] }>("/admin/products", { token }),
+    api<{ categories: Category[] }>("/catalog/categories"),
+  ]);
+
+  return (
+    <div className="grid items-start gap-5 lg:grid-cols-[1fr_1.6fr]">
+      <section className={cardClass}>
+        <h2 className="text-xl font-semibold text-ink">Add a product</h2>
+        <ActionForm action={saveProduct} submitLabel="Add product" pendingLabel="Adding…">
+          <input type="hidden" name="mode" value="create" />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className={labelClass}>
+              SKU
+              <input name="sku" required pattern="[a-z0-9-]{3,60}" placeholder="vitamin-c-500" className={inputClass} />
+            </label>
+            <label className={labelClass}>
+              Category
+              <select name="category" required className={inputClass}>
+                {categories.map((c) => (
+                  <option key={c.slug} value={c.slug}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <label className={labelClass}>
+            Name
+            <input name="name" required minLength={2} className={inputClass} />
+          </label>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className={labelClass}>
+              Price (₦)
+              <input name="priceNaira" type="number" min="0" step="0.01" required className={inputClass} />
+            </label>
+            <label className={labelClass}>
+              Stock
+              <input name="stock" type="number" min="0" step="1" defaultValue={0} required className={inputClass} />
+            </label>
+          </div>
+          <label className={labelClass}>
+            Detail (e.g. “24 tablets”)
+            <input name="detail" maxLength={200} className={inputClass} />
+          </label>
+          <label className="flex items-center gap-2 text-sm font-medium text-text">
+            <input name="pharmacistCheck" type="checkbox" className="size-5 accent-berry" />
+            Needs a pharmacist check before sale
+          </label>
+        </ActionForm>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <h2 className="text-xl font-semibold text-ink">Products ({products.length})</h2>
+        {products.map((p) => (
+          <details key={p.sku} className="group rounded-[22px] bg-white p-5">
+            <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-3 marker:content-none">
+              <span className="flex flex-col">
+                <span className="font-semibold text-text">{p.name}</span>
+                <span className="text-sm text-muted">
+                  {p.sku} · {formatNaira(p.priceKobo)} · {p.stock} in stock{p.active ? "" : " · hidden from shop"}
+                </span>
+              </span>
+              <span className="text-sm font-semibold text-berry-dark group-open:hidden">Edit</span>
+            </summary>
+            <div className="mt-4">
+              <ActionForm action={saveProduct} submitLabel="Save changes">
+                <input type="hidden" name="mode" value="update" />
+                <input type="hidden" name="sku" value={p.sku} />
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <label className={labelClass}>
+                    Name
+                    <input name="name" defaultValue={p.name} required minLength={2} className={inputClass} />
+                  </label>
+                  <label className={labelClass}>
+                    Price (₦)
+                    <input
+                      name="priceNaira"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      defaultValue={p.priceKobo / 100}
+                      required
+                      className={inputClass}
+                    />
+                  </label>
+                  <label className={labelClass}>
+                    Stock (leave blank to keep {p.stock})
+                    <input name="stock" type="number" min="0" step="1" placeholder={String(p.stock)} className={inputClass} />
+                  </label>
+                  <label className={labelClass}>
+                    Detail
+                    <input name="detail" defaultValue={p.detail} maxLength={200} className={inputClass} />
+                  </label>
+                </div>
+                <div className="flex flex-wrap gap-5">
+                  <label className="flex items-center gap-2 text-sm font-medium text-text">
+                    <input name="pharmacistCheck" type="checkbox" defaultChecked={p.pharmacistCheck} className="size-5 accent-berry" />
+                    Pharmacist check
+                  </label>
+                  <label className="flex items-center gap-2 text-sm font-medium text-text">
+                    <input name="active" type="checkbox" defaultChecked={p.active} className="size-5 accent-berry" />
+                    Show in shop
+                  </label>
+                </div>
+              </ActionForm>
+            </div>
+          </details>
+        ))}
+      </section>
+    </div>
+  );
+}

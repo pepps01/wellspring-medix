@@ -1,8 +1,8 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../interfaces/app-context.interface.js";
-import { requireRole } from "../middleware/auth.middleware.js";
+import { PROVIDER_ROLES, requireRole, STAFF_ROLES } from "../middleware/auth.middleware.js";
 import { audit } from "../models/audit.model.js";
 import { roleEnum, toPublicUser, users } from "../models/user.model.js";
 import { badRequest, notFound } from "../utils/errors.js";
@@ -13,6 +13,22 @@ const roleBody = z.object({ role: z.enum(roleEnum.enumValues) });
 /** Staff & role management (D13). Admin only. */
 export function createUserController(ctx: AppContext) {
   return {
+    /** GET /admin/providers (staff) — people who can be booked for consults. */
+    async listProviders(req: FastifyRequest) {
+      requireRole(req, STAFF_ROLES);
+      const rows = await ctx.db
+        .select({ id: users.id, firstName: users.firstName, lastName: users.lastName, role: users.role })
+        .from(users)
+        .where(inArray(users.role, PROVIDER_ROLES));
+      return {
+        providers: rows.map((u) => ({
+          id: u.id,
+          name: [u.firstName, u.lastName].filter(Boolean).join(" ") || (u.role === "pharmacist" ? "Pharmacist" : "Provider"),
+          role: u.role,
+        })),
+      };
+    },
+
     /** PATCH /admin/users/:id/role */
     async setRole(req: FastifyRequest) {
       const admin = requireRole(req, ["admin"]);

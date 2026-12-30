@@ -6,6 +6,7 @@ import { requireRole, STAFF_ROLES } from "../middleware/auth.middleware.js";
 import { audit } from "../models/audit.model.js";
 import { categories, products, toProductDto } from "../models/catalog.model.js";
 import { badRequest, conflict, isUniqueViolation, notFound, pgErrorCode } from "../utils/errors.js";
+import { link } from "node:fs";
 
 const listQuery = z.object({
   category: z.string().trim().max(60).optional(),
@@ -62,6 +63,15 @@ export function createCatalogController(ctx: AppContext) {
       return { product: toProductDto(row) };
     },
 
+    /** GET /admin/products (staff) — every product, including inactive ones, with stock counts. */
+    async listAllProducts(req: FastifyRequest) {
+      requireRole(req, STAFF_ROLES);
+      const rows = await ctx.db.select().from(products).orderBy(asc(products.name));
+      return {
+        products: rows.map((row) => ({ ...toProductDto(row), stock: row.stock, active: row.active })),
+      };
+    },
+
     /** POST /admin/products (staff) */
     async createProduct(req: FastifyRequest, reply: FastifyReply) {
       const staff = requireRole(req, STAFF_ROLES);
@@ -103,3 +113,5 @@ export function createCatalogController(ctx: AppContext) {
     },
   };
 }
+
+

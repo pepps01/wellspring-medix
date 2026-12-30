@@ -15,6 +15,7 @@ export const adminRoutes =
     app.post("/prescriptions/:id/status", prescriptions.setStatus);
 
     const catalog = createCatalogController(ctx);
+    app.get("/products", catalog.listAllProducts);
     app.post("/products", catalog.createProduct);
     app.patch("/products/:sku", catalog.updateProduct);
 
@@ -22,5 +23,6 @@ export const adminRoutes =
     app.post("/consult-slots", consults.createSlot);
 
     const users = createUserController(ctx);
+    app.get("/providers", users.listProviders);
     app.patch("/users/:id/role", users.setRole);
   };

@@ -4,7 +4,7 @@ import "server-only";
  * Server-side client for the Wellspring-Medix API. Only Server Components and
  * Server Actions call the API, so the session token never reaches the browser.
  */
-const API_URL = (process.env.API_URL ?? "http://127.0.0.1:3001").replace(/\/+$/, "");
+export const API_URL = (process.env.API_URL ?? "http://127.0.0.1:3001").replace(/\/+$/, "");
 
 export class ApiError extends Error {
   constructor(

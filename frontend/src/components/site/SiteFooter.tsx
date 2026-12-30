@@ -31,8 +31,8 @@ export function SiteFooter() {
           <p className="text-[15px] leading-relaxed text-muted">
             High-quality medicines, everyday wellness and honest advice for our community.
           </p>
-          {/* TODO(content): replace with the real store address, hours and phone from Settings (A5). */}
-          <p className="text-[15px] text-muted">[Store address] · [Store hours] · [Phone]</p>
+          {/* TODO(content): replace the address and phone with the real details (Settings, A5). */}
+          <p className="text-[15px] text-muted">[Store address] · Open 8am – 9pm · [Phone]</p>
         </div>
         <div className="flex flex-wrap gap-16">
           {columns.map((col) => (
