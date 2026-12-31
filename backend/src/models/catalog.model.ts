@@ -1,4 +1,4 @@
-import { boolean, index, integer, pgEnum, pgTable, text, uuid } from "drizzle-orm/pg-core";
+import { boolean, customType, index, integer, pgEnum, pgTable, text, uuid } from "drizzle-orm/pg-core";
 import type { ProductDto } from "../interfaces/catalog.interface.js";
 import { createdAt, updatedAt } from "./common.js";
 
@@ -36,6 +36,28 @@ export const products = pgTable(
   (t) => [index("products_category_idx").on(t.categorySlug)],
 );
 export type Product = typeof products.$inferSelect;
+
+/** Binary column for photos. Stored in Postgres so they survive free-host restarts. */
+const bytea = customType<{ data: Buffer; driverData: Uint8Array }>({
+  dataType: () => "bytea",
+  fromDriver: (value) => Buffer.from(value),
+});
+
+/** Product photos (JPEG or PNG). Read by id; never selected in list queries. */
+export const productImages = pgTable(
+  "product_images",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    mime: text("mime").notNull(),
+    data: bytea("data").notNull(),
+    position: integer("position").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index("product_images_product_idx").on(t.productId)],
+);
 
 export function toProductDto(p: Product): ProductDto {
   return {

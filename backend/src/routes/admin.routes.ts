@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { createCatalogController } from "../controller/catalog.controller.js";
+import { createOrderController } from "../controller/order.controller.js";
 import { createConsultController } from "../controller/consult.controller.js";
 import { createPrescriptionController } from "../controller/prescription.controller.js";
 import { createUserController } from "../controller/user.controller.js";
@@ -18,6 +19,12 @@ export const adminRoutes =
     app.get("/products", catalog.listAllProducts);
     app.post("/products", catalog.createProduct);
     app.patch("/products/:sku", catalog.updateProduct);
+    app.post("/products/:sku/images", catalog.uploadImage);
+    app.delete("/products/:sku/images/:imageId", catalog.deleteImage);
+
+    const orderCtl = createOrderController(ctx);
+    app.get("/orders", orderCtl.queue);
+    app.post("/orders/:id/status", orderCtl.setStatus);
 
     const consults = createConsultController(ctx);
     app.post("/consult-slots", consults.createSlot);

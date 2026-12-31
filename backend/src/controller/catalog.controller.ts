@@ -1,12 +1,15 @@
-import { and, asc, count, eq, ilike, type SQL } from "drizzle-orm";
+import { and, asc, count, eq, ilike, inArray, type SQL } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import type { DB } from "../config/database.js";
 import type { AppContext } from "../interfaces/app-context.interface.js";
 import { requireRole, STAFF_ROLES } from "../middleware/auth.middleware.js";
 import { audit } from "../models/audit.model.js";
-import { categories, products, toProductDto } from "../models/catalog.model.js";
+import { categories, products, productImages, toProductDto, type Product } from "../models/catalog.model.js";
 import { badRequest, conflict, isUniqueViolation, notFound, pgErrorCode } from "../utils/errors.js";
-import { link } from "node:fs";
+import { detectFileType } from "../utils/files.js";
+
+const MAX_IMAGES_PER_PRODUCT = 8;
 
 const listQuery = z.object({
   category: z.string().trim().max(60).optional(),
@@ -35,9 +38,29 @@ const productInput = z.object({
 });
 
 const skuParams = z.object({ sku: z.string().max(60) });
+const imageParams = z.object({ sku: z.string().max(60), imageId: z.string().uuid() });
+const imageIdParams = z.object({ id: z.string().uuid() });
 
 /** Escape LIKE wildcards so a search for "100%" means the literal text. */
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+/** Photo ids for each product, in display order. One query for the whole page of products. */
+async function imageIdsFor(db: DB, productIds: string[]) {
+  const byProduct = new Map<string, string[]>();
+  if (productIds.length === 0) return byProduct;
+  const rows = await db
+    .select({ id: productImages.id, productId: productImages.productId })
+    .from(productImages)
+    .where(inArray(productImages.productId, productIds))
+    .orderBy(asc(productImages.position), asc(productImages.createdAt));
+  for (const r of rows) byProduct.set(r.productId, [...(byProduct.get(r.productId) ?? []), r.id]);
+  return byProduct;
+}
+
+async function toDtos(db: DB, rows: Product[]) {
+  const images = await imageIdsFor(db, rows.map((r) => r.id));
+  return rows.map((row) => ({ ...toProductDto(row), imageIds: images.get(row.id) ?? [] }));
+}
 
 export function createCatalogController(ctx: AppContext) {
   return {
@@ -47,7 +70,7 @@ export function createCatalogController(ctx: AppContext) {
       return { categories: rows.map(({ slug, name, blurb, tone }) => ({ slug, name, blurb, tone })) };
     },
 
-    /** GET /catalog/products?category=&q= — active products only. */
+    /** GET /catalog/products?category=&q=&page=&pageSize= — active products only. */
     async listProducts(req: FastifyRequest) {
       const query = listQuery.parse(req.query);
       const filters: SQL[] = [eq(products.active, true)];
@@ -62,7 +85,7 @@ export function createCatalogController(ctx: AppContext) {
         .orderBy(asc(products.name))
         .limit(query.pageSize)
         .offset((query.page - 1) * query.pageSize);
-      return { products: rows.map(toProductDto), pagination: pageInfo(query.page, query.pageSize, Number(total)) };
+      return { products: await toDtos(ctx.db, rows), pagination: pageInfo(query.page, query.pageSize, Number(total)) };
     },
 
     /** GET /catalog/products/:sku */
@@ -74,13 +97,31 @@ export function createCatalogController(ctx: AppContext) {
         .where(and(eq(products.sku, sku), eq(products.active, true)))
         .limit(1);
       if (!row) throw notFound("Product");
-      return { product: toProductDto(row) };
+      const [dto] = await toDtos(ctx.db, [row]);
+      return { product: dto };
+    },
+
+    /** GET /catalog/images/:id — a product photo. Public, and safe to cache because ids never change. */
+    async getImage(req: FastifyRequest, reply: FastifyReply) {
+      const { id } = imageIdParams.parse(req.params);
+      const [row] = await ctx.db
+        .select({ mime: productImages.mime, data: productImages.data })
+        .from(productImages)
+        .where(eq(productImages.id, id))
+        .limit(1);
+      if (!row) throw notFound("Image");
+      return reply
+        .header("Content-Type", row.mime)
+        .header("Cache-Control", "public, max-age=86400, immutable")
+        .send(row.data);
     },
 
     /** GET /admin/products (staff) — every product, including inactive ones, with stock counts. */
     async listAllProducts(req: FastifyRequest) {
       requireRole(req, STAFF_ROLES);
-      const query = z.object({ page: z.coerce.number().int().min(1).default(1), pageSize: z.coerce.number().int().min(1).max(100).default(25) }).parse(req.query);
+      const query = z
+        .object({ page: z.coerce.number().int().min(1).default(1), pageSize: z.coerce.number().int().min(1).max(100).default(25) })
+        .parse(req.query);
       const [{ total }] = await ctx.db.select({ total: count() }).from(products);
       const rows = await ctx.db
         .select()
@@ -88,8 +129,9 @@ export function createCatalogController(ctx: AppContext) {
         .orderBy(asc(products.name))
         .limit(query.pageSize)
         .offset((query.page - 1) * query.pageSize);
+      const dtos = await toDtos(ctx.db, rows);
       return {
-        products: rows.map((row) => ({ ...toProductDto(row), stock: row.stock, active: row.active })),
+        products: dtos.map((dto, i) => ({ ...dto, stock: rows[i].stock, active: rows[i].active })),
         pagination: pageInfo(query.page, query.pageSize, Number(total)),
       };
     },
@@ -133,7 +175,46 @@ export function createCatalogController(ctx: AppContext) {
         throw err;
       }
     },
+
+    /** POST /admin/products/:sku/images (staff) — one JPG or PNG photo, multipart field "file". */
+    async uploadImage(req: FastifyRequest, reply: FastifyReply) {
+      const staff = requireRole(req, STAFF_ROLES);
+      const { sku } = skuParams.parse(req.params);
+      const [product] = await ctx.db.select({ id: products.id }).from(products).where(eq(products.sku, sku)).limit(1);
+      if (!product) throw notFound("Product");
+
+      const file = await req.file();
+      if (!file) throw badRequest("Attach a photo.");
+      const data = await file.toBuffer(); // throws 413 past the upload limit
+      const type = detectFileType(data);
+      if (!type || (type.mime !== "image/jpeg" && type.mime !== "image/png")) {
+        throw badRequest("Upload a JPG or PNG photo.");
+      }
+
+      const [{ n }] = await ctx.db.select({ n: count() }).from(productImages).where(eq(productImages.productId, product.id));
+      if (Number(n) >= MAX_IMAGES_PER_PRODUCT) throw badRequest(`A product can have up to ${MAX_IMAGES_PER_PRODUCT} photos.`);
+
+      const [row] = await ctx.db
+        .insert(productImages)
+        .values({ productId: product.id, mime: type.mime, data, position: Number(n) })
+        .returning({ id: productImages.id });
+      await audit(ctx.db, { actorId: staff.id, action: "product.image_added", entityType: "product", entityId: product.id, metadata: { sku, imageId: row.id } });
+      return reply.status(201).send({ image: { id: row.id } });
+    },
+
+    /** DELETE /admin/products/:sku/images/:imageId (staff) */
+    async deleteImage(req: FastifyRequest, reply: FastifyReply) {
+      const staff = requireRole(req, STAFF_ROLES);
+      const { sku, imageId } = imageParams.parse(req.params);
+      const [product] = await ctx.db.select({ id: products.id }).from(products).where(eq(products.sku, sku)).limit(1);
+      if (!product) throw notFound("Product");
+      const [deleted] = await ctx.db
+        .delete(productImages)
+        .where(and(eq(productImages.id, imageId), eq(productImages.productId, product.id)))
+        .returning({ id: productImages.id });
+      if (!deleted) throw notFound("Image");
+      await audit(ctx.db, { actorId: staff.id, action: "product.image_removed", entityType: "product", entityId: product.id, metadata: { sku, imageId } });
+      return reply.status(204).send();
+    },
   };
 }
-
-

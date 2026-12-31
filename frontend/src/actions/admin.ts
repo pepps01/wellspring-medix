@@ -113,3 +113,37 @@ export async function createSlot(_prev: ActionResult | null, fd: FormData): Prom
     }),
   );
 }
+
+/** Adds a JPG or PNG photo to a product. */
+export async function uploadProductImage(_prev: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  const sku = text(fd, "sku");
+  const file = fd.get("file");
+  if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Choose a photo to upload." };
+  return run(
+    (token) => {
+      const body = new FormData();
+      body.append("file", file, file.name);
+      return api(`/admin/products/${encodeURIComponent(sku)}/images`, { method: "POST", token, form: body });
+    },
+    { catalog: true },
+  );
+}
+
+export async function deleteProductImage(_prev: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  const sku = text(fd, "sku");
+  const imageId = text(fd, "imageId");
+  return run(
+    (token) => api(`/admin/products/${encodeURIComponent(sku)}/images/${encodeURIComponent(imageId)}`, { method: "DELETE", token }),
+    { catalog: true },
+  );
+}
+
+/** Moves an order along. Cancelling returns its stock, so the public catalogue is refreshed too. */
+export async function setOrderStatus(_prev: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  const id = text(fd, "id");
+  const status = text(fd, "status");
+  return run(
+    (token) => api(`/admin/orders/${encodeURIComponent(id)}/status`, { method: "POST", token, json: { status } }),
+    { catalog: status === "cancelled" },
+  );
+}

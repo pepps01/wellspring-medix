@@ -80,13 +80,20 @@ export async function Catalog({
             return (
               <li key={p.sku} className="flex flex-col gap-3 rounded-[var(--radius-card)] bg-white p-3 pb-4">
                 <div
-                  className={`flex h-36 items-center justify-center rounded-[18px] text-sm font-medium ${toneClass[cat?.tone ?? "sky"]}`}
+                  className={`flex h-36 items-center justify-center overflow-hidden rounded-[18px] text-sm font-medium ${toneClass[cat?.tone ?? "sky"]}`}
                 >
-                  {/* TODO(media): product imagery from the catalogue API (module A4). */}
-                  <span className="sr-only">No image yet</span>
-                  <span aria-hidden="true" className="text-3xl font-semibold opacity-40">
-                    {p.name.charAt(0)}
-                  </span>
+                  {p.imageIds[0] ? (
+                    // Served by our own /media route, so there's no third-party image host to configure.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={`/media/${p.imageIds[0]}`} alt={p.name} loading="lazy" className="size-full object-cover" />
+                  ) : (
+                    <>
+                      <span className="sr-only">No photo yet</span>
+                      <span aria-hidden="true" className="text-3xl font-semibold opacity-40">
+                        {p.name.charAt(0)}
+                      </span>
+                    </>
+                  )}
                 </div>
                 <div className="flex flex-1 flex-col gap-1 px-1.5">
                   <span className="text-xs font-semibold tracking-wide text-subtle uppercase">{cat?.name}</span>

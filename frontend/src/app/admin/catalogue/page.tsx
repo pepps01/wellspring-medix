@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { saveProduct } from "@/actions/admin";
+import { deleteProductImage, saveProduct, uploadProductImage } from "@/actions/admin";
 import { AdminLoading } from "@/components/admin/AdminLoading";
 import { Pagination, parsePage } from "@/components/ui/Pagination";
 import { ActionForm } from "@/components/admin/ActionForm";
@@ -134,6 +134,28 @@ async function CatalogueContent(props: PageProps<"/admin/catalogue">) {
                   </label>
                 </div>
               </ActionForm>
+            </div>
+            <div className="mt-6 flex flex-col gap-4 border-t border-line pt-5">
+              <h3 className="font-semibold text-text">Photos</h3>
+              {p.imageIds.length > 0 && (
+                <ul className="flex flex-wrap gap-4">
+                  {p.imageIds.map((imageId, n) => (
+                    <li key={imageId} className="flex flex-col items-center gap-2">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={`/media/${imageId}`} alt={`${p.name} photo ${n + 1}`} className="size-24 rounded-xl bg-blush object-cover" />
+                      <ActionForm action={deleteProductImage} submitLabel="Remove" variant="outline">
+                        <input type="hidden" name="sku" value={p.sku} />
+                        <input type="hidden" name="imageId" value={imageId} />
+                      </ActionForm>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <ActionForm action={uploadProductImage} submitLabel="Upload photo" pendingLabel="Uploading…" variant="ink">
+                <input type="hidden" name="sku" value={p.sku} />
+                <input name="file" type="file" accept="image/jpeg,image/png" required className={inputClass} />
+              </ActionForm>
+              <p className="text-sm text-muted">JPG or PNG, up to 10 MB. Up to 8 photos per product.</p>
             </div>
           </details>
         ))}

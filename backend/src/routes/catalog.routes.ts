@@ -10,4 +10,5 @@ export const catalogRoutes =
     app.get("/categories", c.listCategories);
     app.get("/products", c.listProducts);
     app.get("/products/:sku", c.getProduct);
+    app.get("/images/:id", c.getImage);
   };

@@ -17,6 +17,8 @@ export type Product = {
   detail: string;
   pharmacistCheck: boolean;
   inStock: boolean;
+  /** Photo ids, in display order. Served by /media/[id]. */
+  imageIds: string[];
 };
 
 export type User = {
@@ -89,3 +91,21 @@ export type RewardsSummary = {
 export type ActionResult<T = undefined> =
   | ({ ok: true } & (T extends undefined ? object : { data: T }))
   | { ok: false; error: string; signIn?: boolean };
+
+export type OrderStatus = "placed" | "preparing" | "ready" | "completed" | "cancelled";
+
+export type Order = {
+  id: string;
+  reference: string;
+  status: OrderStatus;
+  fulfilment: "delivery" | "pickup";
+  contactName: string;
+  contactPhone: string;
+  deliveryAddress: string | null;
+  notes: string | null;
+  subtotalKobo: number;
+  totalKobo: number;
+  createdAt: string;
+  updatedAt: string;
+  items: { sku: string; name: string; priceKobo: number; quantity: number }[];
+};

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { CartIcon } from "@/components/icons";
 import { useCart } from "@/components/shop/CartProvider";
 import { buttonClass } from "@/components/ui/button";
@@ -46,16 +47,15 @@ export function CartSummary({ products }: { products: Product[] }) {
             <span>Subtotal</span>
             <span>{formatNaira(subtotal)}</span>
           </div>
-          <p className="text-sm text-subtle">Delivery fee is calculated by zone at checkout.</p>
+          <p className="text-sm text-subtle">Pay on pickup or delivery. Any delivery fee is confirmed when we call you.</p>
           {needsCheck && (
             <p className="rounded-2xl bg-sky p-3 text-sm text-[#0b4f7c]">
               Some items need a quick pharmacist check before dispatch. We&apos;ll message you if we have questions.
             </p>
           )}
-          {/* TODO(api): checkout — needs the orders + payments API (Paystack primary, Stripe fallback). */}
-          <button type="button" className={buttonClass("primary", "lg", "w-full")} disabled title="Checkout is coming soon">
-            Checkout — coming soon
-          </button>
+          <Link href="/checkout" className={buttonClass("primary", "lg", "w-full")}>
+            Checkout
+          </Link>
           <button type="button" onClick={clear} className="self-center text-sm font-medium text-subtle underline">
             Empty cart
           </button>

@@ -43,6 +43,9 @@ async function Dashboard() {
         <h1 className="text-[40px] leading-tight font-semibold tracking-tight text-ink">
           Welcome back{user.firstName ? `, ${user.firstName}` : ""}
         </h1>
+        <Link href="/orders" className={buttonClass("outline")}>
+          My orders
+        </Link>
         <form action={signOut}>
           <button type="submit" className={buttonClass("outline")}>
             Sign out

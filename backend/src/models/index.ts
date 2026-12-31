@@ -3,6 +3,7 @@
 export * from "./audit.model.js";
 export * from "./catalog.model.js";
 export * from "./consult.model.js";
+export * from "./order.model.js";
 export * from "./prescription.model.js";
 export * from "./reward.model.js";
 export * from "./user.model.js";
