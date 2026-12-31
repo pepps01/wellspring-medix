@@ -3,13 +3,30 @@ import { ShieldCheckIcon } from "@/components/icons";
 import { AddToCart } from "@/components/shop/AddToCart";
 import { CartSummary } from "@/components/shop/CartSummary";
 import { toneClass } from "@/components/shop/CategoryCard";
-import { getCategories, getProducts } from "@/lib/catalog";
+import { notFound } from "next/navigation";
+import { getCategories, getProductPage, getProducts } from "@/lib/catalog";
 import { formatNaira } from "@/lib/format";
+import { Pagination, parsePage } from "@/components/ui/Pagination";
 
-export async function Catalog({ activeSlug }: { activeSlug?: string }) {
-  const [categories, products] = await Promise.all([getCategories(), getProducts()]);
+const PAGE_SIZE = 12;
+
+export async function Catalog({
+  activeSlug,
+  searchParams,
+}: {
+  activeSlug?: string;
+  searchParams: Promise<{ page?: string | string[] }>;
+}) {
+  const page = parsePage((await searchParams).page);
+  const [categories, products, pageData] = await Promise.all([
+    getCategories(),
+    getProducts(),
+    getProductPage({ category: activeSlug, page, pageSize: PAGE_SIZE }),
+  ]);
+  if (page > pageData.pagination.pageCount) notFound();
   const active = categories.find((c) => c.slug === activeSlug);
-  const list = active ? products.filter((p) => p.category === active.slug) : products;
+  const list = pageData.products;
+  const basePath = active ? `/shop/${active.slug}` : "/shop";
 
   return (
     <div className="mx-auto flex max-w-[1200px] flex-col gap-8 px-6 pt-12 pb-12">
@@ -97,6 +114,8 @@ export async function Catalog({ activeSlug }: { activeSlug?: string }) {
           <CartSummary products={products} />
         </div>
       </div>
+
+      <Pagination basePath={basePath} page={page} pageCount={pageData.pagination.pageCount} label="Shop pages" />
     </div>
   );
 }

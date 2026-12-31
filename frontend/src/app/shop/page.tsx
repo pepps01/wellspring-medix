@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Catalog } from "@/components/shop/Catalog";
 
 export const metadata: Metadata = {
@@ -6,6 +7,10 @@ export const metadata: Metadata = {
   description: "Everyday medicines, vitamins, mother & baby and health devices — checked by our pharmacists.",
 };
 
-export default function ShopPage() {
-  return <Catalog />;
+export default function ShopPage(props: PageProps<"/shop">) {
+  return (
+    <Suspense fallback={<div className="mx-auto h-96 max-w-[1200px] animate-pulse px-6 pt-12" aria-busy="true" />}>
+      <Catalog searchParams={props.searchParams} />
+    </Suspense>
+  );
 }

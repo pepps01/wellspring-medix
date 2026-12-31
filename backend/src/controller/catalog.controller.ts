@@ -1,4 +1,4 @@
-import { and, asc, eq, ilike, type SQL } from "drizzle-orm";
+import { and, asc, count, eq, ilike, type SQL } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../interfaces/app-context.interface.js";
@@ -11,6 +11,16 @@ import { link } from "node:fs";
 const listQuery = z.object({
   category: z.string().trim().max(60).optional(),
   q: z.string().trim().max(80).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(60).default(12),
+});
+
+/** Page metadata for list responses. Pages are 1-based. */
+const pageInfo = (page: number, pageSize: number, total: number) => ({
+  page,
+  pageSize,
+  total,
+  pageCount: Math.max(1, Math.ceil(total / pageSize)),
 });
 
 const productInput = z.object({
@@ -43,12 +53,16 @@ export function createCatalogController(ctx: AppContext) {
       const filters: SQL[] = [eq(products.active, true)];
       if (query.category) filters.push(eq(products.categorySlug, query.category));
       if (query.q) filters.push(ilike(products.name, `%${escapeLike(query.q)}%`));
+      const where = and(...filters);
+      const [{ total }] = await ctx.db.select({ total: count() }).from(products).where(where);
       const rows = await ctx.db
         .select()
         .from(products)
-        .where(and(...filters))
-        .orderBy(asc(products.name));
-      return { products: rows.map(toProductDto) };
+        .where(where)
+        .orderBy(asc(products.name))
+        .limit(query.pageSize)
+        .offset((query.page - 1) * query.pageSize);
+      return { products: rows.map(toProductDto), pagination: pageInfo(query.page, query.pageSize, Number(total)) };
     },
 
     /** GET /catalog/products/:sku */
@@ -66,9 +80,17 @@ export function createCatalogController(ctx: AppContext) {
     /** GET /admin/products (staff) — every product, including inactive ones, with stock counts. */
     async listAllProducts(req: FastifyRequest) {
       requireRole(req, STAFF_ROLES);
-      const rows = await ctx.db.select().from(products).orderBy(asc(products.name));
+      const query = z.object({ page: z.coerce.number().int().min(1).default(1), pageSize: z.coerce.number().int().min(1).max(100).default(25) }).parse(req.query);
+      const [{ total }] = await ctx.db.select({ total: count() }).from(products);
+      const rows = await ctx.db
+        .select()
+        .from(products)
+        .orderBy(asc(products.name))
+        .limit(query.pageSize)
+        .offset((query.page - 1) * query.pageSize);
       return {
         products: rows.map((row) => ({ ...toProductDto(row), stock: row.stock, active: row.active })),
+        pagination: pageInfo(query.page, query.pageSize, Number(total)),
       };
     },
 

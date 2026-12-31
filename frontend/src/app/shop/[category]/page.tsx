@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { Catalog } from "@/components/shop/Catalog";
 import { getCategories } from "@/lib/catalog";
 
@@ -23,8 +24,12 @@ export async function generateMetadata({ params }: PageProps<"/shop/[category]">
   return match ? { title: match.name, description: match.blurb } : {};
 }
 
-export default async function CategoryPage({ params }: PageProps<"/shop/[category]">) {
-  const { category } = await params;
+export default async function CategoryPage(props: PageProps<"/shop/[category]">) {
+  const { category } = await props.params;
   if (!(await getCategories()).some((c) => c.slug === category)) notFound();
-  return <Catalog activeSlug={category} />;
+  return (
+    <Suspense fallback={<div className="mx-auto h-96 max-w-[1200px] animate-pulse px-6 pt-12" aria-busy="true" />}>
+      <Catalog activeSlug={category} searchParams={props.searchParams} />
+    </Suspense>
+  );
 }

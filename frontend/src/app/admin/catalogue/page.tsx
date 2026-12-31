@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { saveProduct } from "@/actions/admin";
 import { AdminLoading } from "@/components/admin/AdminLoading";
+import { Pagination, parsePage } from "@/components/ui/Pagination";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { cardClass, inputClass, labelClass } from "@/components/admin/classes";
 import { api } from "@/lib/api";
@@ -13,18 +14,22 @@ export const metadata: Metadata = { title: "Catalogue", robots: { index: false }
 
 type AdminProduct = Product & { stock: number; active: boolean };
 
-export default function CataloguePage() {
+export default function CataloguePage(props: PageProps<"/admin/catalogue">) {
   return (
     <Suspense fallback={<AdminLoading />}>
-      <CatalogueContent />
+      <CatalogueContent {...props} />
     </Suspense>
   );
 }
 
-async function CatalogueContent() {
+async function CatalogueContent(props: PageProps<"/admin/catalogue">) {
+  const page = parsePage((await props.searchParams).page);
   const { token } = await requireStaff("/admin/catalogue");
-  const [{ products }, { categories }] = await Promise.all([
-    api<{ products: AdminProduct[] }>("/admin/products", { token }),
+  const [{ products, pagination }, { categories }] = await Promise.all([
+    api<{ products: AdminProduct[]; pagination: { page: number; pageCount: number; total: number } }>(
+      `/admin/products?page=${page}&pageSize=25`,
+      { token },
+    ),
     api<{ categories: Category[] }>("/catalog/categories"),
   ]);
 
@@ -76,7 +81,7 @@ async function CatalogueContent() {
       </section>
 
       <section className="flex flex-col gap-4">
-        <h2 className="text-xl font-semibold text-ink">Products ({products.length})</h2>
+        <h2 className="text-xl font-semibold text-ink">Products ({pagination.total})</h2>
         {products.map((p) => (
           <details key={p.sku} className="group rounded-[22px] bg-white p-5">
             <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-3 marker:content-none">
@@ -132,6 +137,7 @@ async function CatalogueContent() {
             </div>
           </details>
         ))}
+        <Pagination basePath="/admin/catalogue" page={page} pageCount={pagination.pageCount} label="Product pages" />
       </section>
     </div>
   );

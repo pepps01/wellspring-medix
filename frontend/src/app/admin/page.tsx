@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { AdminLoading } from "@/components/admin/AdminLoading";
 import { api } from "@/lib/api";
 import { requireStaff } from "@/lib/staff";
-import type { Prescription, Product } from "@/lib/types";
+import type { Prescription } from "@/lib/types";
 import { cardClass } from "@/components/admin/classes";
 
 export const metadata: Metadata = { title: "Overview", robots: { index: false } };
@@ -21,9 +21,8 @@ async function OverviewContent() {
   const { token } = await requireStaff("/admin");
   const [queue, catalogue] = await Promise.all([
     api<{ prescriptions: Prescription[] }>("/admin/prescriptions", { token }),
-    api<{ products: (Product & { stock: number; active: boolean })[] }>("/admin/products", { token }),
+    api<{ pagination: { total: number } }>("/admin/products?pageSize=1", { token }),
   ]);
-  const lowStock = catalogue.products.filter((p) => p.active && p.stock <= 5).length;
 
   return (
     <div className="grid gap-5 md:grid-cols-3">
@@ -34,8 +33,8 @@ async function OverviewContent() {
       </Link>
       <Link href="/admin/catalogue" className={`${cardClass} transition-colors hover:bg-petal`}>
         <span className="text-sm text-muted">Products listed</span>
-        <span className="text-[44px] leading-none font-semibold text-ink">{catalogue.products.length}</span>
-        <span className="text-sm text-muted">{lowStock} low on stock (5 or fewer)</span>
+        <span className="text-[44px] leading-none font-semibold text-ink">{catalogue.pagination.total}</span>
+        <span className="text-sm text-muted">Manage prices, stock and photos</span>
       </Link>
       <Link href="/admin/consults" className={`${cardClass} transition-colors hover:bg-petal`}>
         <span className="text-sm text-muted">Consults</span>
