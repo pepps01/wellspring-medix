@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { PayNowButton } from "@/components/checkout/PayNowButton";
 import { api, ApiError } from "@/lib/api";
 import { formatDayTime, formatNaira } from "@/lib/format";
 import { fulfilmentLabel, orderStatusLabel } from "@/lib/orders";
@@ -27,8 +28,12 @@ export default function OrderPage(props: PageProps<"/orders/[id]">) {
 
 async function OrderDetail(props: PageProps<"/orders/[id]">) {
   const { id } = await props.params;
+  const { paid, payment } = await props.searchParams;
   if (!UUID.test(id)) notFound();
   const { token } = await requireSession(`/orders/${id}`);
+
+  // Back from Paystack: ask the API to confirm the payment with Paystack before showing it.
+  if (paid === "1") await api(`/orders/${id}/verify-payment`, { method: "POST", token }).catch(() => null);
 
   let order: Order;
   try {
@@ -38,6 +43,9 @@ async function OrderDetail(props: PageProps<"/orders/[id]">) {
     throw err;
   }
 
+  const isPaid = order.paymentStatus === "paid";
+  const canPayNow = order.paymentMethod === "paystack" && !isPaid && order.status === "placed";
+
   return (
     <>
       <div className="flex flex-col gap-2">
@@ -45,6 +53,17 @@ async function OrderDetail(props: PageProps<"/orders/[id]">) {
         <h1 className="text-[36px] leading-tight font-semibold tracking-tight text-ink">Order #{order.reference}</h1>
         <p className="text-muted">Placed {formatDayTime(order.createdAt)}</p>
       </div>
+
+      {payment === "failed" && !isPaid && (
+        <p role="alert" className="rounded-2xl bg-petal p-4 font-medium text-berry-dark">
+          Your order is saved, but we couldn&apos;t open the payment page. Use Pay now below to try again.
+        </p>
+      )}
+      {isPaid && order.paymentMethod === "paystack" && (
+        <p role="status" className="rounded-2xl bg-sky p-4 font-medium text-[#0b4f7c]">
+          Payment received. Thank you!
+        </p>
+      )}
 
       <section className="flex flex-col gap-4 rounded-[26px] bg-white p-6">
         <h2 className="text-lg font-semibold text-ink">Items</h2>
@@ -62,7 +81,15 @@ async function OrderDetail(props: PageProps<"/orders/[id]">) {
           <span>Total</span>
           <span>{formatNaira(order.totalKobo)}</span>
         </div>
-        <p className="text-sm text-muted">Pay when you {order.fulfilment === "pickup" ? "collect" : "receive"} your order.</p>
+        {canPayNow ? (
+          <PayNowButton orderId={order.id} />
+        ) : (
+          <p className="text-sm text-muted">
+            {isPaid
+              ? "Paid online."
+              : `Pay when you ${order.fulfilment === "pickup" ? "collect" : "receive"} your order.`}
+          </p>
+        )}
       </section>
 
       <section className="flex flex-col gap-2 rounded-[26px] bg-white p-6 text-[15px]">

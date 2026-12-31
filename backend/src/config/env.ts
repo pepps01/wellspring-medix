@@ -20,6 +20,10 @@ const schema = z
      * it must be set explicitly, and only for a private demo with no real patients.
      */
     OTP_DELIVERY: z.enum(["log", "none"]).optional(),
+    /** Paystack secret key (sk_test_… or sk_live_…). Online payment is off until this is set. */
+    PAYSTACK_SECRET_KEY: z.string().min(10).optional(),
+    /** Where Paystack sends the customer back after paying (the web app). */
+    FRONTEND_URL: z.string().url().default("http://localhost:3000"),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== "production") return;
@@ -42,6 +46,8 @@ export type Config = {
   otpPepper: string;
   sessionTtlDays: number;
   otpDelivery: "log" | "none";
+  paystackSecretKey?: string;
+  frontendUrl: string;
 };
 
 /** Loads ./.env into process.env if present (Node's built-in loader; real env vars win). */
@@ -71,5 +77,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     otpPepper: e.OTP_PEPPER ?? "dev-only-otp-pepper-change-me",
     sessionTtlDays: e.SESSION_TTL_DAYS,
     otpDelivery: e.OTP_DELIVERY ?? (e.NODE_ENV === "production" ? "none" : "log"),
+    paystackSecretKey: e.PAYSTACK_SECRET_KEY,
+    frontendUrl: e.FRONTEND_URL.replace(/\/+$/, ""),
   };
 }

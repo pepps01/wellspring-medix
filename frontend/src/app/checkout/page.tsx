@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { CheckoutForm } from "@/components/checkout/CheckoutForm";
+import { api } from "@/lib/api";
 import { getProducts } from "@/lib/catalog";
 import { requireSession } from "@/lib/session";
 
@@ -22,6 +23,9 @@ export default function CheckoutPage() {
 
 async function CheckoutContent() {
   await requireSession("/checkout");
-  const products = await getProducts();
-  return <CheckoutForm products={products} />;
+  const [products, config] = await Promise.all([
+    getProducts(),
+    api<{ paymentMethods: string[] }>("/config"),
+  ]);
+  return <CheckoutForm products={products} paystackEnabled={config.paymentMethods.includes("paystack")} />;
 }

@@ -99,6 +99,8 @@ export type Order = {
   reference: string;
   status: OrderStatus;
   fulfilment: "delivery" | "pickup";
+  paymentMethod: "on_fulfilment" | "paystack";
+  paymentStatus: "unpaid" | "paid";
   contactName: string;
   contactPhone: string;
   deliveryAddress: string | null;
