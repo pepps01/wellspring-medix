@@ -8,4 +8,5 @@ export interface PublicUser {
   phone: string | null;
   role: Role;
   referralCode: string;
+  marketingOptIn: boolean;
 }

@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { index, integer, pgEnum, pgTable, text, timestamp, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
+import { boolean, index, integer, pgEnum, pgTable, text, timestamp, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
 import type { Executor } from "../config/database.js";
 import type { Contact } from "../interfaces/contact.interface.js";
 import type { PublicUser } from "../interfaces/user.interface.js";
@@ -18,6 +18,9 @@ export const users = pgTable("users", {
   email: text("email").unique(),
   /** scrypt hash for staff password sign-in. Null for patients, who sign in with codes. */
   passwordHash: text("password_hash"),
+  /** Customers get campaign emails only after they opt in (consent). */
+  marketingOptIn: boolean("marketing_opt_in").notNull().default(false),
+  marketingOptInAt: timestamp("marketing_opt_in_at", { withTimezone: true }),
   firstName: text("first_name"),
   lastName: text("last_name"),
   role: roleEnum("role").notNull().default("patient"),
@@ -69,6 +72,7 @@ export function toPublicUser(u: User): PublicUser {
     phone: u.phone,
     role: u.role,
     referralCode: u.referralCode,
+    marketingOptIn: u.marketingOptIn,
   };
 }
 

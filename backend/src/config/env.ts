@@ -24,6 +24,10 @@ const schema = z
     PAYSTACK_SECRET_KEY: z.string().min(10).optional(),
     /** Where Paystack sends the customer back after paying (the web app). */
     FRONTEND_URL: z.string().url().default("http://localhost:3000"),
+    /** Resend API key for campaign emails. Campaigns can't be sent until this is set. */
+    RESEND_API_KEY: z.string().min(10).optional(),
+    /** The From address on campaign emails, e.g. "Wellspring-Medix <hello@yourdomain.com>". */
+    MAIL_FROM: z.string().min(3).optional(),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== "production") return;
@@ -48,6 +52,8 @@ export type Config = {
   otpDelivery: "log" | "none";
   paystackSecretKey?: string;
   frontendUrl: string;
+  resendApiKey?: string;
+  mailFrom?: string;
 };
 
 /** Loads ./.env into process.env if present (Node's built-in loader; real env vars win). */
@@ -79,5 +85,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     otpDelivery: e.OTP_DELIVERY ?? (e.NODE_ENV === "production" ? "none" : "log"),
     paystackSecretKey: e.PAYSTACK_SECRET_KEY,
     frontendUrl: e.FRONTEND_URL.replace(/\/+$/, ""),
+    resendApiKey: e.RESEND_API_KEY,
+    mailFrom: e.MAIL_FROM,
   };
 }

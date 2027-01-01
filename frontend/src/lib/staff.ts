@@ -26,3 +26,10 @@ export async function staffToken() {
   const token = await getToken();
   return user && token && isStaff(user) ? token : null;
 }
+
+/** Customers, campaigns and other admin-only pages. Pharmacists are sent to the overview. */
+export async function requireAdmin(returnTo: string) {
+  const session = await requireStaff(returnTo);
+  if (session.user.role !== "admin") notFound();
+  return session;
+}

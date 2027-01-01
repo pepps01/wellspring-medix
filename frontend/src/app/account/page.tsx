@@ -46,6 +46,9 @@ async function Dashboard() {
         <Link href="/orders" className={buttonClass("outline")}>
           My orders
         </Link>
+        <Link href="/account/preferences" className={buttonClass("outline")}>
+          Preferences
+        </Link>
         <form action={signOut}>
           <button type="submit" className={buttonClass("outline")}>
             Sign out

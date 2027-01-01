@@ -7,11 +7,20 @@ import { openDatabase, type DB } from "../src/config/database.js";
 import { loadConfig } from "../src/config/env.js";
 import type { Contact } from "../src/interfaces/contact.interface.js";
 import type { Notifier } from "../src/interfaces/notifier.interface.js";
+import type { Mailer, OutgoingEmail } from "../src/utils/mailer.js";
 import { categories, consultSlots, products } from "../src/models/index.js";
 import { createUser, type Role } from "../src/models/user.model.js";
 import { FileStore } from "../src/utils/files.js";
 
 /** Captures OTPs instead of sending them. */
+/** Records emails instead of sending them. */
+export class FakeMailer implements Mailer {
+  sent: OutgoingEmail[] = [];
+  async send(email: OutgoingEmail) {
+    this.sent.push(email);
+  }
+}
+
 export class FakeNotifier implements Notifier {
   readonly codes = new Map<string, string>();
   async sendOtp(to: Contact, code: string) {
@@ -23,6 +32,7 @@ export type TestEnv = {
   app: FastifyInstance;
   db: DB;
   notifier: FakeNotifier;
+  mailer: FakeMailer;
   close: () => Promise<void>;
 };
 
@@ -32,11 +42,13 @@ export async function setup(): Promise<TestEnv> {
   const database = await openDatabase(config);
   await database.migrate();
   const notifier = new FakeNotifier();
-  const app = await buildApp({ config, db: database.db, notifier, files: new FileStore(uploadDir) });
+  const mailer = new FakeMailer();
+  const app = await buildApp({ config, db: database.db, notifier, mailer, files: new FileStore(uploadDir) });
   return {
     app,
     db: database.db,
     notifier,
+    mailer,
     close: async () => {
       await app.close();
       await database.close();

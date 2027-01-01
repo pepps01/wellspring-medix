@@ -29,6 +29,7 @@ export type User = {
   phone: string | null;
   role: "patient" | "pharmacist" | "provider" | "driver" | "admin";
   referralCode: string;
+  marketingOptIn?: boolean;
 };
 
 export type PrescriptionStatus =

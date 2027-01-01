@@ -17,6 +17,8 @@ const links = [
   { href: "/admin/orders", label: "Orders" },
   { href: "/admin/catalogue", label: "Catalogue" },
   { href: "/admin/consults", label: "Consults" },
+  { href: "/admin/customers", label: "Customers" },
+  { href: "/admin/campaigns", label: "Campaigns" },
 ];
 
 export default function AdminLayout({ children }: LayoutProps<"/admin">) {

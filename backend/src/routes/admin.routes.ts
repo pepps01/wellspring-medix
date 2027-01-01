@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { createCatalogController } from "../controller/catalog.controller.js";
+import { createMarketingController } from "../controller/marketing.controller.js";
 import { createOrderController } from "../controller/order.controller.js";
 import { createConsultController } from "../controller/consult.controller.js";
 import { createPrescriptionController } from "../controller/prescription.controller.js";
@@ -32,4 +33,10 @@ export const adminRoutes =
     const users = createUserController(ctx);
     app.get("/providers", users.listProviders);
     app.patch("/users/:id/role", users.setRole);
+
+    const marketing = createMarketingController(ctx);
+    app.get("/customers", marketing.customers);
+    app.get("/campaigns", marketing.listCampaigns);
+    app.post("/campaigns", marketing.createCampaign);
+    app.post("/campaigns/:id/send", marketing.sendCampaign);
   };

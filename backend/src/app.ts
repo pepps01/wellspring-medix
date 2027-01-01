@@ -12,6 +12,7 @@ import { registerRoutes } from "./routes/index.js";
 import { AppError } from "./utils/errors.js";
 import { FileStore } from "./utils/files.js";
 import { ConsoleNotifier } from "./utils/notifier.js";
+import { type Mailer, ResendMailer } from "./utils/mailer.js";
 
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
@@ -21,6 +22,8 @@ export type AppDeps = {
   /** Defaults to the dev console notifier. Tests pass a capturing fake. */
   notifier?: Notifier;
   files?: FileStore;
+  /** Defaults to Resend when configured. Tests pass a capturing fake. */
+  mailer?: Mailer | null;
 };
 
 export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}) {
@@ -37,6 +40,12 @@ export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}
     db: deps.db,
     files: deps.files ?? new FileStore(config.uploadDir),
     notifier: deps.notifier ?? new ConsoleNotifier(app.log, config.otpDelivery),
+    mailer:
+      deps.mailer !== undefined
+        ? deps.mailer
+        : config.resendApiKey && config.mailFrom
+          ? new ResendMailer(config.resendApiKey, config.mailFrom)
+          : null,
   };
 
   await app.register(cors, {
