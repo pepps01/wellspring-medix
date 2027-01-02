@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { LogoMark } from "@/components/brand/Logo";
@@ -25,6 +26,13 @@ const steps = [
   { title: "We review", text: "A pharmacist checks it and messages you if anything needs a chat." },
   { title: "Collect or delivered", text: "Pick up in store or follow your rider to the door." },
 ];
+
+export const metadata: Metadata = {
+  title: "Online pharmacy in Surulere, Lagos",
+  description:
+    "Buy medicines, vitamins and health devices online. Upload your prescription for pharmacist review, book a pharmacist or doctor, and pay on pickup or delivery in Surulere, Lagos.",
+  alternates: { canonical: "/" },
+};
 
 export default async function Home() {
   const categories = await getCategories();

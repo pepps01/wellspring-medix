@@ -4,7 +4,9 @@ import { Catalog } from "@/components/shop/Catalog";
 
 export const metadata: Metadata = {
   title: "Shop",
-  description: "Everyday medicines, vitamins, mother & baby and health devices — checked by our pharmacists.",
+  description:
+    "Shop medicines, vitamins, mother & baby products, skin care and health devices online, checked by our pharmacists. Pick up in Surulere, Lagos or get delivery.",
+  alternates: { canonical: "/shop" },
 };
 
 export default function ShopPage(props: PageProps<"/shop">) {
